@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ürün - Stok - Sipariş Sistemi</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+            background-color: #f9f9f9;
+        }
+        h1 { color: #333; }
+        section {
+            margin-bottom: 40px;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background: #FF69B4;
+            color: white;
+        }
+        button {
+            margin-top: 10px;
+            padding: 10px 20px;
+            background: #FF69B4;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        button:hover { background: #ff2d87; }
+        input { margin: 5px; padding: 8px; }
+    </style>
+</head>
+<body>
+<h1>Ürün - Stok - Sipariş Yönetimi</h1>
+
+<!-- Kayıt Ol -->
+<section>
+    <h2>Kayıt Ol</h2>
+    <input type="text" id="registerUsername" placeholder="Kullanıcı Adı">
+    <input type="password" id="registerPassword" placeholder="Şifre">
+    <button onclick="register()">Kayıt Ol</button>
+</section>
+
+<!-- Giriş Yap ve Çıkış Yap -->
+<section>
+    <h2>Kullanıcı İşlemleri</h2>
+    <div id="loginSection">
+        <form id="loginForm">
+            <input type="text" id="loginUsername" placeholder="Kullanıcı Adı">
+            <input type="password" id="loginPassword" placeholder="Şifre">
+            <button type="submit">Giriş Yap</button>
+        </form>
+    </div>
+    <div id="logoutSection" style="display:none;">
+        <button onclick="logout()">Çıkış Yap</button>
+    </div>
+</section>
+
+<!-- Ürün Ekle -->
+<section>
+    <h2>Ürün Ekle</h2>
+    <input type="text" id="productName" placeholder="Ürün Adı">
+    <input type="number" id="productPrice" placeholder="Ürün Fiyatı">
+    <button onclick="addProduct()">Ekle</button>
+</section>
+
+<!-- Stok Ekle -->
+<section>
+    <h2>Stok Ekle</h2>
+    <form id="stockForm">
+        <input type="number" id="stockProductId" placeholder="Ürün ID" required>
+        <input type="number" id="stockQuantity" placeholder="Stok Miktarı" required>
+        <button type="submit">Ekle</button>
+    </form>
+</section>
+
+<!-- Sipariş Oluştur -->
+<section>
+    <h2>Sipariş Oluştur</h2>
+    <form id="orderForm">
+        <input type="number" id="orderProductId" placeholder="Ürün ID" required>
+        <input type="number" id="orderQuantity" placeholder="Sipariş Miktarı" required>
+        <button type="submit">Oluştur</button>
+    </form>
+</section>
+
+<!-- Siparişleri Listele -->
+<section>
+    <h2>Siparişler</h2>
+    <button onclick="loadOrders()">Siparişleri Yükle</button>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Ürün ID</th>
+            <th>Ürün Adı</th>
+            <th>Miktar</th>
+            <th>Fiyat</th>
+        </tr>
+        </thead>
+        <tbody id="ordersTableBody"></tbody>
+    </table>
+</section>
+
+<script>
+    // Token kontrolü
+    function isLoggedIn() {
+        return !!localStorage.getItem("token");
+    }
+
+    function updateUI() {
+        const token = localStorage.getItem("token");
+        document.getElementById("loginSection").style.display = token ? "none" : "block";
+        document.getElementById("logoutSection").style.display = token ? "block" : "none";
+    }
+    window.onload = updateUI;
+
+    function register() {
+        const username = document.getElementById("registerUsername").value;
+        const password = document.getElementById("registerPassword").value;
+        fetch("http://localhost:8080/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+        })
+            .then(res => res.ok ? alert("Kayıt başarılı!") : alert("Kayıt başarısız!" +
+                "Lütfen farklı bir kullanıcı adı giriniz. "));
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", function(e){
+        e.preventDefault();
+        const username = document.getElementById("loginUsername").value;
+        const password = document.getElementById("loginPassword").value;
+        fetch("http://localhost:8080/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+        })
+            .then(res => res.ok ? res.json() : Promise.reject("Giriş başarısız"))
+            .then(data => {
+                localStorage.setItem("token", data.token);
+                document.getElementById("loginUsername").value="";
+                document.getElementById("loginPassword").value="";
+                alert("Giriş başarılı!");
+                updateUI();
+            })
+            .catch(err => alert(err));
+    });
+
+    function logout() {
+        localStorage.removeItem("token");
+        alert("Çıkış yapıldı!");
+        updateUI();
+    }
+
+    function addProduct() {
+        if(!isLoggedIn()) { alert("Lütfen giriş yapın!"); return; }
+        const name = document.getElementById("productName").value;
+        const price = document.getElementById("productPrice").value;
+        fetch("http://localhost:8080/products", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + localStorage.getItem("token")
+            },
+            body: JSON.stringify({ name, price })
+        })
+            .then(res => res.json())
+            .then(product => {
+                alert("Ürün eklendi!");
+                // Ürün eklendikten sonra stok ve sipariş alanlarına ID otomatik gelsin
+                document.getElementById("stockProductId").value = product.id;
+                document.getElementById("orderProductId").value = product.id;
+            })
+            .catch(() => alert("Ürün eklenemedi!"));
+    }
+
+    document.getElementById("stockForm").addEventListener("submit", function(e){
+        e.preventDefault();
+        if(!isLoggedIn()) { alert("Lütfen giriş yapın!"); return; }
+        const pid = document.getElementById("stockProductId").value;
+        const qty = document.getElementById("stockQuantity").value;
+        fetch(`http://localhost:8080/stocks/increase?productId=${pid}&quantity=${qty}`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + localStorage.getItem("token") }
+        })
+            .then(res => res.ok ? alert("Stok başarıyla eklendi/güncellendi!") : alert("Stok eklenemedi!"));
+    });
+
+    document.getElementById("orderForm").addEventListener("submit", function(e){
+        e.preventDefault();
+        if(!isLoggedIn()) { alert("Lütfen giriş yapın!"); return; }
+        const pid = document.getElementById("orderProductId").value;
+        const qty = document.getElementById("orderQuantity").value;
+        fetch(`http://localhost:8080/orders?productId=${pid}&quantity=${qty}`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + localStorage.getItem("token") }
+        })
+            .then(res => res.ok ? alert("Sipariş başarıyla oluşturuldu!") : alert("Sipariş oluşturulamadı!"));
+    });
+
+    function loadOrders() {
+        fetch("http://localhost:8080/orders", {
+            headers: { "Authorization": "Bearer " + localStorage.getItem("token") }
+        })
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById("ordersTableBody");
+                tbody.innerHTML = "";
+                data.forEach(order => {
+                    tbody.innerHTML += `
+                <tr>
+                    <td>${order.id}</td>
+                    <td>${order.product.id}</td>
+                    <td>${order.product.name}</td>
+                    <td>${order.quantity}</td>
+                    <td>${order.product.price}</td>
+                </tr>`;
+                });
+            });
+    }
+</script>
+</body>
+</html>
